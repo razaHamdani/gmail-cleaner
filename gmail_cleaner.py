@@ -3,8 +3,11 @@
 import argparse
 import email.utils
 import json
+import os
+import sys
 import time
 
+from google.auth.exceptions import RefreshError
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
@@ -27,7 +30,15 @@ def get_gmail_service():
         pass
 
     if creds and creds.expired and creds.refresh_token:
-        creds.refresh(Request())
+        try:
+            creds.refresh(Request())
+        except RefreshError:
+            print(
+                "Error: Authentication expired. Deleting token.json"
+                " — please re-run to re-authenticate."
+            )
+            os.remove("token.json")
+            sys.exit(1)
         token_changed = True
     elif not creds or not creds.valid:
         flow = InstalledAppFlow.from_client_secrets_file("credentials.json", SCOPES)
@@ -118,7 +129,9 @@ def fetch_message_metadata(service, msg_ids):
                 batch.execute()
                 results.extend(batch_results)
                 print(
-                    f"Fetched metadata: {min(i + 100, len(msg_ids))}/{len(msg_ids)}"
+                    f"Fetching metadata... {min(i + 100, len(msg_ids))}/{len(msg_ids)}",
+                    end="\r",
+                    flush=True,
                 )
                 break
             except HttpError as e:
@@ -130,9 +143,11 @@ def fetch_message_metadata(service, msg_ids):
                 else:
                     raise
 
+    print()  # newline after \r progress
+
     if failed_ids:
         print(
-            f"\nWarning: {len(failed_ids)} message(s) failed to fetch and were skipped."
+            f"Warning: {len(failed_ids)} message(s) failed to fetch and were skipped."
         )
 
     return results
@@ -317,23 +332,49 @@ def main():
     )
     args = parser.parse_args()
 
-    service = get_gmail_service()
+    try:
+        service = get_gmail_service()
+    except FileNotFoundError:
+        print(
+            "Error: credentials.json not found.\n"
+            "Download it from Google Cloud Console "
+            "(APIs & Services > Credentials > OAuth 2.0 Client IDs).\n"
+            "Save it as 'credentials.json' in this directory."
+        )
+        sys.exit(1)
 
-    msg_ids = fetch_all_messages(service)
-    if not msg_ids:
-        print("No messages found.")
-        return
+    try:
+        msg_ids = fetch_all_messages(service)
+        if not msg_ids:
+            print("No messages found.")
+            return
 
-    messages = fetch_message_metadata(service, msg_ids)
-    categories = load_categories()
+        messages = fetch_message_metadata(service, msg_ids)
+    except HttpError as e:
+        print(f"Error communicating with Gmail API: {e}")
+        sys.exit(1)
+
+    try:
+        categories = load_categories()
+    except FileNotFoundError:
+        print(
+            "Error: categories.json not found.\n"
+            "This file defines the email classification rules."
+        )
+        sys.exit(1)
+
     classified = classify_all(messages, categories)
 
     print_summary(classified, messages)
 
     if args.apply:
-        label_names = [lbl for lbl in classified if lbl != "Other"]
-        label_map = get_or_create_labels(service, label_names)
-        apply_labels(service, classified, label_map)
+        try:
+            label_names = [lbl for lbl in classified if lbl != "Other"]
+            label_map = get_or_create_labels(service, label_names)
+            apply_labels(service, classified, label_map)
+        except HttpError as e:
+            print(f"Error applying labels: {e}")
+            sys.exit(1)
 
 
 if __name__ == "__main__":
