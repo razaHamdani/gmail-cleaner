@@ -10,7 +10,6 @@ from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
-from googleapiclient.http import BatchHttpRequest
 
 SCOPES = ["https://www.googleapis.com/auth/gmail.modify"]
 
@@ -21,6 +20,7 @@ SCOPES = ["https://www.googleapis.com/auth/gmail.modify"]
 def get_gmail_service():
     """Authenticate and return a Gmail API service instance."""
     creds = None
+    token_changed = False
     try:
         creds = Credentials.from_authorized_user_file("token.json", SCOPES)
     except FileNotFoundError:
@@ -28,12 +28,15 @@ def get_gmail_service():
 
     if creds and creds.expired and creds.refresh_token:
         creds.refresh(Request())
+        token_changed = True
     elif not creds or not creds.valid:
         flow = InstalledAppFlow.from_client_secrets_file("credentials.json", SCOPES)
         creds = flow.run_local_server(port=0)
+        token_changed = True
 
-    with open("token.json", "w") as f:
-        f.write(creds.to_json())
+    if token_changed:
+        with open("token.json", "w") as f:
+            f.write(creds.to_json())
 
     return build("gmail", "v1", credentials=creds)
 
@@ -66,11 +69,13 @@ def fetch_all_messages(service):
 def fetch_message_metadata(service, msg_ids):
     """Fetch metadata for messages in batches of 100 with exponential backoff."""
     results = []
+    failed_ids = []
 
     def _make_callback(batch_results):
         def callback(request_id, response, exception):
             if exception is not None:
                 print(f"  Error fetching {request_id}: {exception}")
+                failed_ids.append(request_id)
                 return
             headers = {
                 h["name"]: h["value"]
@@ -125,6 +130,11 @@ def fetch_message_metadata(service, msg_ids):
                 else:
                     raise
 
+    if failed_ids:
+        print(
+            f"\nWarning: {len(failed_ids)} message(s) failed to fetch and were skipped."
+        )
+
     return results
 
 
@@ -148,11 +158,13 @@ def extract_domain(from_header):
 
 def classify_message(msg, categories):
     """Classify a single message against category rules. First match wins."""
-    domain = extract_domain(msg["from"])
-    from_local = ""
     _, addr = email.utils.parseaddr(msg["from"])
+    domain = ""
+    from_local = ""
     if "@" in addr:
-        from_local = addr.split("@", 1)[0].lower() + "@"
+        local, dom = addr.split("@", 1)
+        domain = dom.lower()
+        from_local = local.lower() + "@"
 
     subject_lower = msg["subject"].lower()
 
@@ -172,13 +184,14 @@ def classify_message(msg, categories):
         ):
             return cat["label"]
 
-        # Check unsubscribe header
-        if cat.get("check_unsubscribe_header", False) and msg["has_unsubscribe"]:
-            return cat["label"]
-
         # Check subject keywords
         if any(kw.lower() in subject_lower for kw in cat.get("subject_keywords", [])):
             return cat["label"]
+
+        # Note: check_unsubscribe_header is intentionally NOT a standalone
+        # signal. Many transactional emails include List-Unsubscribe headers.
+        # The has_unsubscribe field is available for future use as a
+        # supporting/tie-breaking signal alongside other matches.
 
     return "Other"
 
@@ -252,11 +265,11 @@ def main():
     categories = load_categories()
     classified = classify_all(messages, categories)
 
-    if not args.apply:
-        print_summary(classified, messages)
-    else:
-        print_summary(classified, messages)
+    print_summary(classified, messages)
+
+    if args.apply:
         # Label application will be implemented in a future task.
+        pass
 
 
 if __name__ == "__main__":
