@@ -362,6 +362,9 @@ def main():
             "This file defines the email classification rules."
         )
         sys.exit(1)
+    except (json.JSONDecodeError, KeyError) as e:
+        print(f"Error: categories.json is malformed: {e}")
+        sys.exit(1)
 
     classified = classify_all(messages, categories)
 

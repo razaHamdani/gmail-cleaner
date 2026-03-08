@@ -39,8 +39,7 @@
       "label": "Newsletters",
       "sender_patterns": ["newsletter@", "digest@", "weekly@", "updates@"],
       "domains": ["substack.com", "medium.com", "mailchimp.com", "sendinblue.com"],
-      "subject_keywords": ["weekly digest", "monthly update", "newsletter"],
-      "check_unsubscribe_header": true
+      "subject_keywords": ["weekly digest", "monthly update", "newsletter"]
     },
     {
       "label": "Orders & Shipping",
