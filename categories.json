@@ -1,0 +1,57 @@
+{
+  "categories": [
+    {
+      "label": "Uni",
+      "domains": ["nu.edu.pk", "fast.edu.pk", "lums.edu.pk", "gcu.edu.pk", "gc.edu.pk", "edu.pk"],
+      "subject_keywords": []
+    },
+    {
+      "label": "Shopping",
+      "domains": ["amazon.com", "amazon.in", "ebay.com", "aliexpress.com", "daraz.pk", "shopify.com", "etsy.com"],
+      "subject_keywords": []
+    },
+    {
+      "label": "Finance",
+      "domains": ["paypal.com", "chase.com", "venmo.com", "stripe.com", "wise.com", "revolut.com"],
+      "subject_keywords": ["invoice", "payment received", "bank statement", "credit card", "billing statement"]
+    },
+    {
+      "label": "Entertainment",
+      "domains": ["netflix.com", "spotify.com", "youtube.com", "twitch.tv", "disneyplus.com", "hulu.com", "primevideo.com"],
+      "subject_keywords": []
+    },
+    {
+      "label": "Social",
+      "domains": ["facebook.com", "facebookmail.com", "twitter.com", "x.com", "instagram.com", "linkedin.com", "reddit.com", "discord.com"],
+      "subject_keywords": []
+    },
+    {
+      "label": "Jobs",
+      "domains": ["indeed.com", "greenhouse.io", "lever.co", "glassdoor.com", "angel.co", "wellfound.com", "workday.com"],
+      "subject_keywords": ["job offer", "application received", "interview", "your application", "job application", "position at", "hiring", "we'd like to invite you"]
+    },
+    {
+      "label": "Dev/Tech",
+      "domains": ["github.com", "gitlab.com", "stackoverflow.com", "bitbucket.org", "npmjs.com", "pypi.org", "digitalocean.com", "aws.amazon.com", "cloud.google.com"],
+      "subject_keywords": []
+    },
+    {
+      "label": "Newsletters",
+      "sender_patterns": ["newsletter@", "digest@", "weekly@", "updates@"],
+      "domains": ["substack.com", "medium.com", "mailchimp.com", "sendinblue.com"],
+      "subject_keywords": ["weekly digest", "monthly update", "newsletter"],
+      "check_unsubscribe_header": true
+    },
+    {
+      "label": "Orders & Shipping",
+      "domains": [],
+      "subject_keywords": ["order confirmed", "order shipped", "out for delivery", "has been delivered", "tracking number", "shipment", "your order", "dispatch"]
+    },
+    {
+      "label": "Other",
+      "domains": [],
+      "subject_keywords": [],
+      "is_catch_all": true
+    }
+  ]
+}
