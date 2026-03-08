@@ -208,6 +208,69 @@ def classify_all(messages, categories):
     return classified
 
 
+# ---------- Task 7: Label Creation & Tagging ----------
+
+
+def get_or_create_labels(service, label_names):
+    """Ensure Gmail labels exist, creating any that are missing. Return {name: id}."""
+    response = service.users().labels().list(userId="me").execute()
+    existing = {lbl["name"]: lbl["id"] for lbl in response.get("labels", [])}
+
+    label_map = {}
+    for name in label_names:
+        if name in existing:
+            label_map[name] = existing[name]
+            print(f"Label '{name}' already exists.")
+        else:
+            body = {
+                "name": name,
+                "labelListVisibility": "labelShow",
+                "messageListVisibility": "show",
+            }
+            created = (
+                service.users().labels().create(userId="me", body=body).execute()
+            )
+            label_map[name] = created["id"]
+            print(f"Created label '{name}'.")
+
+    return label_map
+
+
+def apply_labels(service, classified, label_map):
+    """Batch-apply Gmail labels to classified messages with exponential backoff."""
+    for category, msg_ids in classified.items():
+        if category == "Other":
+            continue
+
+        label_id = label_map.get(category)
+        if not label_id:
+            print(f"Skipping '{category}': no label ID found.")
+            continue
+
+        for i in range(0, len(msg_ids), 1000):
+            batch = msg_ids[i : i + 1000]
+            retries = 0
+            max_retries = 5
+
+            while retries <= max_retries:
+                try:
+                    service.users().messages().batchModify(
+                        userId="me",
+                        body={"ids": batch, "addLabelIds": [label_id]},
+                    ).execute()
+                    break
+                except HttpError as e:
+                    if e.resp.status == 429 and retries < max_retries:
+                        wait = 2**retries
+                        print(f"  Rate limited, retrying in {wait}s...")
+                        time.sleep(wait)
+                        retries += 1
+                    else:
+                        raise
+
+        print(f"Applied '{category}' to {len(msg_ids)} emails")
+
+
 # ---------- Task 6: Dry-Run Output & CLI ----------
 
 
@@ -268,8 +331,9 @@ def main():
     print_summary(classified, messages)
 
     if args.apply:
-        # Label application will be implemented in a future task.
-        pass
+        label_names = [lbl for lbl in classified if lbl != "Other"]
+        label_map = get_or_create_labels(service, label_names)
+        apply_labels(service, classified, label_map)
 
 
 if __name__ == "__main__":
